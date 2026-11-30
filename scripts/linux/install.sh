@@ -808,7 +808,7 @@ EOF
     [[ $nat_val == off ]] && nat_val=0
     if [[ $nat_val != 0 ]]; then
         VBoxManage modifyvm "$KALI_VM_NAME" --nat-localhostreachable2 off >/dev/null 2>&1
-        VMINFO=$(showvminfo "$KALI_VM_NAME")
+        vmi=$(showvminfo "$KALI_VM_NAME")
         nat_val=$(mri_get "$vmi" localhostReachable)
         [[ -z $nat_val ]] && nat_val=$(mri_get "$vmi" nat-localhostreachable2)
         [[ $nat_val == off ]] && nat_val=0

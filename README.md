@@ -74,7 +74,8 @@ En verde, las conexiones permitidas; en rojo, las bloqueadas. La IP de laborator
 - **Firewall del anfitrión.** Hay un firewall propio del laboratorio: [`pentestlab-fw`](docs/networking/firewall-linux.md) en Linux y [reglas `PentestLab`](docs/installation/windows.md#5-reglas-del-firewall-de-windows) en Windows. Garantiza que:
   - la LAN no llega a los laboratorios;
   - Kali solo alcanza sus puertos;
-  - en Linux, además, el proxy no tiene salida.
+  - en Linux, además, el proxy no tiene salida;
+  - en VirtualBox, el adaptador NAT tiene el loopback del anfitrión deshabilitado (`localhost-reachable="false"`), impidiendo conexiones hacia servicios en `127.0.0.1`.
 - **Comprobaciones en cada arranque.** Antes y después de cada `start`, el gestor comprueba:
   - la configuración que Docker va a desplegar;
   - conexiones reales desde cada red;
@@ -138,7 +139,40 @@ Con 8–14 GiB de RAM, arranca solo los laboratorios que vayas a usar: `./manage
 
 Paso a paso: [Linux por distribución](docs/installation/linux.md) → [KVM y VM de Kali](docs/installation/kvm.md) → [Preparación de Kali](docs/kali/preparacion.md).
 
-Con **VirtualBox** en Linux es igual, con `--hypervisor virtualbox` ([guía](docs/installation/virtualbox.md)).
+### Linux con VirtualBox (probado en Arch Linux)
+
+En distribuciones Linux (probado en Arch Linux / CachyOS), el entorno con **VirtualBox 7** cuenta con automatización completa de la red de laboratorio y de la máquina atacante Kali Linux:
+
+```bash
+# 1. Paquetes: Docker, VirtualBox y utilidades
+sudo pacman -S --needed docker docker-compose python iproute2 iptables curl \
+    virtualbox virtualbox-host-modules-arch 7zip
+# (O 'virtualbox-host-dkms' si utilizas un kernel alternativo)
+
+# 2. Servicios y grupos de usuario
+sudo systemctl enable --now docker
+sudo usermod -aG docker,vboxusers "$USER"
+sudo modprobe vboxdrv vboxnetflt vboxnetadp
+# -> cierra sesión y vuelve a entrar para aplicar los grupos
+
+# 3. Descarga la imagen oficial de Kali para VirtualBox (.7z) desde:
+#    https://www.kali.org/get-kali/#kali-virtual-machines
+#    Descomprímela en la raíz del repositorio:
+7z x kali-linux-*-virtualbox-amd64.7z
+
+# 4. Instalación guiada del laboratorio y de la VM de Kali
+#    (Aprovisiona la red Host-only, el firewall pentestlab-fw, las imágenes y la VM de Kali)
+./manager install
+
+# 5. Arranca los laboratorios
+./manager start
+./manager network-check
+./manager status                                     # Muestra las URL de acceso
+```
+
+El gestor aprovisiona la red Host-only (`vboxnet0`, `192.168.56.0/24`) y registra la VM en VirtualBox con 4 vCPUs, 4 GiB de RAM, VMSVGA con 128 MiB de VRAM, doble adaptador de red y aislamiento persistente de loopback en NAT (`localhost-reachable="false"`). Si deseas desregistrar la VM conservando el `.vdi`: `scripts/linux/install.sh --phase kali-vm --remove`.
+
+Guía detallada: [VirtualBox en Linux](docs/installation/virtualbox.md).
 
 ### Windows 11 (no probado)
 
@@ -170,14 +204,14 @@ Lee antes la [guía de Windows](docs/installation/windows.md): explica los requi
 | | Linux | Windows 11 (no probado) |
 |---|---|---|
 | Contenedores | Docker Engine **≥ 28** (rootful) y Compose **≥ 2.24**, backend de firewall `iptables` | Docker Desktop con WSL2 (Engine ≥ 28) |
-| Hipervisor | KVM/libvirt (recomendado y probado) o VirtualBox | VirtualBox 7 |
+| Hipervisor | KVM/libvirt (probado) o VirtualBox 7 (probado y automatizado en Arch Linux) | VirtualBox 7 |
 | Python | ≥ 3.10, solo la biblioteca estándar | ≥ 3.10 |
 | Otros | `iproute2`, `iptables`, `curl`; usuario en el grupo `docker` y con `sudo` | PowerShell 5.1 o 7, administrador para algunas fases |
 | RAM | **8 GiB mínimo y 16 GiB recomendados**, contando la VM de Kali | 16 GiB recomendados |
 | Disco | ~5 GB de imágenes, más la VM de Kali | Ídem |
 | Internet | Solo en el anfitrión y durante la instalación | Ídem |
 
-Solo se marca como **probado** lo que se ha ejecutado de verdad: hoy, CachyOS (Arch) con KVM y una VM de Kali real, y Ubuntu en el CI con red emulada. Detalle: [requisitos de Linux](docs/installation/linux.md#1-requisitos-que-comprueba-el-gestor) · [Windows](docs/installation/windows.md#2-requisitos) · [recursos](docs/management/recursos.md) · [matriz de compatibilidad](docs/compatibilidad.md).
+Solo se marca como **probado** lo que se ha ejecutado de verdad: hoy, CachyOS / Arch Linux con KVM y con VirtualBox 7 (automatizado con VM de Kali real), y Ubuntu en el CI con red emulada. Detalle: [requisitos de Linux](docs/installation/linux.md#1-requisitos-que-comprueba-el-gestor) · [Windows](docs/installation/windows.md#2-requisitos) · [recursos](docs/management/recursos.md) · [matriz de compatibilidad](docs/compatibilidad.md).
 
 ## Documentación
 
